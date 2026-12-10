@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -90,7 +91,7 @@ def test_python_commands_do_not_need_the_binary(monkeypatch, capsys) -> None:
 def test_find_client_bin_honours_the_override(tmp_path, monkeypatch) -> None:
     assert find_client_bin()  # the dev venv / cargo build has it
     monkeypatch.setenv(clientbin.ENV_BIN, str(tmp_path / "missing"))
-    with pytest.raises(FileNotFoundError, match=str(tmp_path / "missing")):
+    with pytest.raises(FileNotFoundError, match=re.escape(str(tmp_path / "missing"))):
         find_client_bin()
     monkeypatch.setenv(clientbin.ENV_BIN, str(CLIENT))
     assert find_client_bin() == str(CLIENT)
