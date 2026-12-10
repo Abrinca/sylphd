@@ -10,6 +10,9 @@ on:
   push:
     branches:
       - main
+    # release.sh pushes the tag first and waits for this run before it updates the server.
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
 
