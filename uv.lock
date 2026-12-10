@@ -158,14 +158,14 @@ wheels = [
 
 [[package]]
 name = "omnitax"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9e/e6/226fba984a7008e3dceba2758929e9a19259c7ce65d16b8edd0e3fa970e2/omnitax-0.2.0.tar.gz", hash = "sha256:19852894cc6d8e3fbdc58e37811cab20fa1185409676355288f150a91bdf54f7", size = 115413, upload-time = "2026-11-27T16:59:23.773Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/64/ba/4b6223283248b3ab03c3c253d905860efedd8190b9ad6bfa2553147001d3/omnitax-0.3.0.tar.gz", hash = "sha256:48362f076bc0e88dc1290762137bb081edbcdaaa205f778c80ed698e453661a5", size = 141468, upload-time = "2026-12-10T22:47:05.106Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/df/1b814404d8f637e886ce2e3fce6c10265c2b948268613354eedd162176e5/omnitax-0.2.0-py3-none-any.whl", hash = "sha256:e2cd0c6c9402f5d393d0a5e4a564bafb911389078bae11747bd42281f42b44c4", size = 122221, upload-time = "2026-11-27T16:59:22.7Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/31/9738b52c7c78dc78a35c78340a0e8bab2d3b0b1700f0b98833eec9665d6d/omnitax-0.3.0-py3-none-any.whl", hash = "sha256:bdc6f7b261a8feb4ee767a0a303e5af1c005adcabb26d1f9d9424903dab70145", size = 147745, upload-time = "2026-12-10T22:47:03.873Z" },
 ]
 
 [package.optional-dependencies]
@@ -274,8 +274,8 @@ dev = [
 requires-dist = [
     { name = "dnaio", marker = "extra == 'server'" },
     { name = "httpx", marker = "extra == 'server'" },
-    { name = "omnitax", marker = "extra == 'client'", specifier = ">=0.2,<0.3" },
-    { name = "omnitax", extras = ["server"], marker = "extra == 'server'", specifier = ">=0.2,<0.3" },
+    { name = "omnitax", marker = "extra == 'client'", specifier = ">=0.3,<0.4" },
+    { name = "omnitax", extras = ["server"], marker = "extra == 'server'", specifier = ">=0.3,<0.4" },
     { name = "pysylph", marker = "extra == 'server'", git = "https://github.com/MrTomRod/pysylph?branch=multi-db" },
     { name = "python-multipart", marker = "extra == 'server'" },
     { name = "starlette", marker = "extra == 'server'" },

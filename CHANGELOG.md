@@ -4,6 +4,15 @@ All notable changes to `sylphd` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **omnitax 0.3** (`omnitax>=0.3,<0.4`, also `omnitax[server]`). Taxonomy files built with omnitax 0.2 open
+  as they are and the `/taxonomy` wire format is unchanged. The nearest NCBI taxa are the same: a GlobDB
+  metadata build with 0.3 gives the same taxon, formal taxon, clade, votes and support for all 146,310
+  genomes without an NCBI record as with 0.2, and the same NCBI columns for every row.
+
 ## [0.10.0] - 2026-11-28
 
 ### Changed
