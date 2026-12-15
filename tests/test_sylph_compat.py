@@ -67,6 +67,7 @@ from conftest import (
 from starlette.testclient import TestClient
 
 from sylphd.parity import compare_texts
+from sylphd.protocol import EXTRA_COLUMNS
 from sylphd.server import ServerConfig, create_app
 
 #: Relative difference of the k-mer count of a paired sketch we accept.
@@ -174,11 +175,11 @@ def _normalise_sylph(tsv: str) -> str:
     return "".join(_drop_columns(line, {0}) + "\n" for line in tsv.splitlines())
 
 
-def _normalise_sylphd(tsv: str, extra: int = 1) -> str:
-    """sylphd's TSV without ``Sample_file`` and the trailing ``accession`` column."""
+def _normalise_sylphd(tsv: str) -> str:
+    """sylphd's TSV without ``Sample_file`` and the trailing extra columns (``accession``, ...)."""
     lines = tsv.splitlines()
     width = len(lines[0].split("\t"))
-    drop = {0, *range(width - extra, width)}
+    drop = {0, *range(width - len(EXTRA_COLUMNS), width)}
     return "".join(_drop_columns(line, drop) + "\n" for line in lines)
 
 
