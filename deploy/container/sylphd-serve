@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run `sylphd serve` using SYLPHD_PRESET (globdb|gtdb, default: globdb) from /data.
+# Extra arguments are forwarded to `sylphd serve` (passing --db skips the preset).
+set -euo pipefail
+
+has_arg() {
+  local flag="$1"; shift
+  for a in "$@"; do
+    [[ "$a" == "$flag" || "$a" == "$flag="* ]] && return 0
+  done
+  return 1
+}
+
+args=()
+if ! has_arg --db "$@"; then
+  case "${SYLPHD_PRESET:-globdb}" in
+    globdb)
+      args+=(
+        --db globdb=/data/globdb_r232_sylph_v2_c200.syl2db
+        --db uhgv=/data/uhgv_c200_dbv1.syldb
+        --db fungi=/data/fungi-refseq-2025-10-11-c200-dbv1.syldb
+        --meta /data/meta-globdb-r232.sqlite
+        --name "GlobDB r232"
+      )
+      ;;
+    gtdb)
+      args+=(
+        --db gtdb=/data/gtdb-r232-c200-dbv2.syl2db
+        --db uhgv=/data/uhgv_c200_dbv1.syldb
+        --db fungi=/data/fungi-refseq-2025-10-11-c200-dbv1.syldb
+        --meta /data/meta-r232-reps.sqlite
+        --name "GTDB r232"
+      )
+      ;;
+    *)
+      echo "error: unknown SYLPHD_PRESET='$SYLPHD_PRESET' (expected 'globdb' or 'gtdb')" >&2
+      exit 2
+      ;;
+  esac
+fi
+
+if ! has_arg --taxonomy-db "$@" && [[ -f /data/taxonomies.sqlite ]]; then
+  args+=(--taxonomy-db /data/taxonomies.sqlite)
+fi
+
+if ! has_arg --tcp "$@" && ! has_arg --socket "$@"; then
+  args+=(--tcp 0.0.0.0:8080)
+fi
+
+exec sylphd serve "${args[@]}" "$@"

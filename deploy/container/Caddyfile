@@ -1,0 +1,26 @@
+# Container Caddyfile (API-only). Override with -v ./Caddyfile:/etc/sylphd/Caddyfile:ro.
+{$SYLPHD_DOMAIN:example.org} {
+	encode zstd gzip
+
+	request_body {
+		max_size {$SYLPHD_HTTP_MAX:520MB}
+	}
+
+	reverse_proxy unix//tmp/sylphd.sock {
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	log {
+		format filter {
+			request>uri regexp \?.* ""
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers>X-Forwarded-For delete
+			request>headers>X-Real-Ip delete
+			request>headers>Authorization delete
+			request>headers>Forwarded delete
+			wrap console
+		}
+	}
+}

@@ -345,12 +345,52 @@ jobs:
           smoke/bin/python -m pytest -q \
             tests/test_server.py tests/test_client_binary.py tests/test_entry.py
 
+  wasm:
+    name: web/wasm sketcher
+    # Built alongside the wheels so the container image can serve the full web UI (SYLPHD_WEB=1).
+    needs: sdist
+    runs-on: ubuntu-24.04
+    env:
+      RUST_VERSION: "1.98.1"
+      WASM_BINDGEN_VERSION: "0.2.129"
+      WASM_BINDGEN_SHA256: "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the Rust wasm toolchain
+        run: |
+          set -eux
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target wasm32-unknown-unknown
+          rustup default "$RUST_VERSION"
+          base="wasm-bindgen-$WASM_BINDGEN_VERSION-x86_64-unknown-linux-musl"
+          curl -fsSL -o "$RUNNER_TEMP/wb.tar.gz" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$WASM_BINDGEN_VERSION/$base.tar.gz"
+          echo "$WASM_BINDGEN_SHA256  $RUNNER_TEMP/wb.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$RUNNER_TEMP/wb.tar.gz" -C "$HOME/.local/bin" --strip-components=1 "$base/wasm-bindgen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Cache cargo registry and build output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: wasm-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Build the WebAssembly sketcher into web/wasm
+        run: rust/sylphd-wasm/build.sh web/wasm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-wasm
+          path: web/wasm/*
+          if-no-files-found: error
+
   image:
     name: container image
-    # The smoke-tested wheels in a bare uv/Python image, for amd64 and arm64.
-    # Nothing is compiled, so emulating arm64 only runs `uv pip install`.
+    # Production monolith image (sylphd[server] + Caddy + aria2 + web/wasm), for amd64 and arm64.
+    # Nothing is compiled here, so emulating arm64 only runs `uv pip install`.
     # Pushed on tags; `workflow_dispatch` only builds.
-    needs: [sdist, wheels, client, smoke]
+    needs: [sdist, wheels, client, smoke, wasm]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -361,6 +401,10 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-wasm
+          path: web/wasm
       - name: Build and push
         env:
           VERSION: ${{ needs.sdist.outputs.version }}

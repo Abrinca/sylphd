@@ -1,2 +1,6 @@
 *
 !dist/*.whl
+!deploy/container/
+!deploy/container/**
+!web/
+!web/**

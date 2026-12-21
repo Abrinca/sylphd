@@ -131,8 +131,8 @@ the command line tell their users (see [`info`](info.md), [Running a public
 server](../guides/public-server.md#usage-statistics)).
 
 `serve` runs one process, so the one SQLite file has one writer. The file and its journal are
-created next to it: under the example systemd unit that directory has to be in `ReadWritePaths`
-(`/srv/sylphd/usage`, see [`deploy/README.md`](https://github.com/Abrinca/sylphd/blob/main/deploy/README.md)).
+created next to it: in a container, mount a writable volume (e.g. `-v ./usage:/usage`, see
+[`deploy/README.md`](https://github.com/Abrinca/sylphd/blob/main/deploy/README.md)).
 
 ## Logging
 
@@ -152,8 +152,8 @@ matched to a line. uvicorn's own access log is off,
 so there is exactly one line per request, failed ones included, and `--log-level warning` (or higher)
 silences it. Uploads are never logged, only their outcomes and timings.
 
-Behind a reverse proxy there is a second line per request, from the proxy: the example `Caddyfile`
-in `deploy/` logs to the journal (`journalctl -u caddy`) **without client addresses** (its
+Behind a reverse proxy there is a second line per request, from the proxy: the container
+`Caddyfile` in `deploy/container/` logs **without client addresses** (its
 `format filter` deletes `remote_ip`, `remote_port`, `client_ip` and the forwarding headers) and
 runs `encode zstd gzip`, which compresses the bodies sylphd does not gzip itself (JSON of 1 KB or
 more is already compressed).

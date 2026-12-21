@@ -1,0 +1,41 @@
+# Container Caddyfile (API + self-hosted web UI at `/`). Selected when SYLPHD_WEB=1.
+{$SYLPHD_DOMAIN:example.org} {
+	encode zstd gzip
+
+	request_body {
+		max_size {$SYLPHD_HTTP_MAX:520MB}
+	}
+
+	@api path /health /info /messages /profile /query /assembly /contigs /usage /taxonomy /taxonomy/*
+	handle @api {
+		reverse_proxy unix//tmp/sylphd.sock {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle /config.js {
+		header Content-Type "application/javascript; charset=utf-8"
+		respond "window.SYLPHD_CONFIG = { apiBase: location.origin, devApiBase: location.origin };" 200
+	}
+
+	redir /docs* https://abrinca.github.io/sylphd{uri}
+
+	handle {
+		root * /srv/web
+		file_server
+	}
+
+	log {
+		format filter {
+			request>uri regexp \?.* ""
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers>X-Forwarded-For delete
+			request>headers>X-Real-Ip delete
+			request>headers>Authorization delete
+			request>headers>Forwarded delete
+			wrap console
+		}
+	}
+}

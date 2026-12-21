@@ -37,7 +37,7 @@ only needed for manual runs.
 | `test_sylphtax_parity.py`, `test_taxmatrix_parity.py` | rule-for-rule parity with the real `sylph-tax` (`tax` profile, `merge`), byte for byte on rows that have the TSV's precision |
 | `test_parity.py` | `sylphd diff`: its rules, and real GlobDB output of stock sylph / sylph-tax against sylphd's (equivalent, not byte-identical) |
 | `test_assembly_per_contig.py` | `POST /contigs`: validation, admission, contig-relative ANI, consensus, parsimony |
-| `test_about.py`, `test_deploy.py` | `--name`/`--about` in `/info`, and the `SYLPH_DB` rendering of the systemd unit |
+| `test_about.py`, `test_container_scripts.py` | `--name`/`--about` in `/info`, and the container helper scripts under `deploy/container/` |
 | `test_web_about_browser.py`, `test_web_reads_taxprof.py` | the page in headless Chromium: the operator text from `/info`, and the Reads chart from the server's `taxprof` |
 | `test_web_contigs_js.py`, `test_web_contigs_download.py` | browser per-contig sketching against pysylph, and its TSV/JSON against `sylphd assembly --per-contig` |
 | `test_web_sylsp_js.py` | `readSylspHeader` against `sylphd.sketchcheck` |

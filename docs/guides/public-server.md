@@ -28,20 +28,17 @@ export SYLPHD_URL=https://api.example.org/sylphd
 
 See [Server address](../commands/address.md).
 
-!!! info "Reverse proxy deployment"
-    [`deploy/`](https://github.com/Abrinca/sylphd/tree/main/deploy) contains a
-    complete, reproducible setup for this pattern: a Caddy site block that
-    terminates TLS and proxies to the Unix socket, a hardened systemd unit, an
-    idempotent `setup-server.sh`, and a `sylphd-update` script that installs
-    release assets with checksum verification and rolls back a failed health
-    check. The [deployment README](https://github.com/Abrinca/sylphd/blob/main/deploy/README.md)
-    covers first-time setup, upgrades, logs and changing the domain.
+!!! info "Container deployment"
+    The official container image (`abrincagenomics/sylphd`) bundles `sylphd[server]`,
+    Caddy (automatic HTTPS over a Unix socket), `aria2c`, and the static web UI;
+    see [`deploy/README.md`](https://github.com/Abrinca/sylphd/blob/main/deploy/README.md)
+    and [With Docker / Podman](../install.md#with-docker-podman).
 
 Two details matter behind a proxy. sylphd already gzips JSON bodies of 1 KB or more when the client
 asks for it, so the site block's `encode zstd gzip` only covers what sylphd sends uncompressed, and
 nothing is compressed twice. And the access log is sylphd's own, one line per request at INFO
 (`--log-level warning` silences it, see [`sylphd serve`](../commands/serve.md#logging)); Caddy's
-`log` block adds its own lines to the journal, so both are there when you investigate a report.
+`log` block adds its own lines to stderr, so both are in the container logs when you investigate a report.
 
 ## Sketches only, or raw sequences too: `--allow-sequences`
 

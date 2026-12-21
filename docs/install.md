@@ -66,23 +66,6 @@ gh release download --repo Abrinca/sylphd --pattern '*.whl'
 uv pip install --find-links . "sylphd[client]"
 ```
 
-A release contains:
-
-| Asset | Platform |
-| --- | --- |
-| `sylphd-X.Y.Z-py3-none-any.whl`, `sylphd-X.Y.Z.tar.gz` | all (pure Python) |
-| `sylphd_bin-X.Y.Z-py3-none-manylinux_2_28_x86_64.whl` | Linux x86_64 (glibc) |
-| `sylphd_bin-X.Y.Z-py3-none-manylinux_2_28_aarch64.whl` | Linux aarch64 (glibc) |
-| `sylphd_bin-X.Y.Z-py3-none-musllinux_1_2_x86_64.whl` | Linux x86_64 (musl) |
-| `sylphd_bin-X.Y.Z-py3-none-musllinux_1_2_aarch64.whl` | Linux aarch64 (musl) |
-| `sylphd_bin-X.Y.Z-py3-none-macosx_11_0_arm64.whl` | macOS arm64 |
-| `sylphd_bin-X.Y.Z-py3-none-macosx_11_0_x86_64.whl` | macOS x86_64 |
-| `sylphd_bin-X.Y.Z-py3-none-win_amd64.whl` | Windows x86_64 |
-| `sylphd-client-X.Y.Z-<target>.tar.gz` / `.zip` | the standalone binary (no Python) |
-| `pysylph-0.1.3+g<commit>-cp314-cp314-manylinux_2_28_<arch>.whl` | the server's profiler, Linux only |
-| `dnaio-<version>-cp314-cp314-manylinux_2_28_aarch64.whl` | the server's parser, Linux aarch64 |
-| `SHA256SUMS` | checksums for all of the above |
-
 Notes:
 
 - A `sylphd-bin` wheel serves **every** Python 3 (it has no extension module), so it is not tied to
@@ -113,16 +96,63 @@ except that the Python commands (`serve`, `setup`, `download`, `taxmatrix`,
 `diff`) do not exist there: it carries the query commands and `render` only. On Windows use the
 `.zip`; on macOS the archive matching `uname -m`.
 
-## With Docker
+## With Docker / Podman
 
-Every release also publishes a container image for linux/amd64 and linux/arm64, with the wheels
-above installed into `ghcr.io/astral-sh/uv:python3.14-trixie-slim`. The image is bare: no default
-command, no exposed port and no user, so you say what to run. Keep the databases in a volume:
+Every release publishes a multi-arch (`linux/amd64` and `linux/arm64`) production container image
+containing `sylphd[server]`, Caddy (automatic HTTPS), `aria2c` (fast downloads), and the static
+web UI (`web/` with WebAssembly sketcher). There is no `ENTRYPOINT`: you can run `sylphd`,
+`omnitax`, `bash`, or any of the three helper scripts on `PATH` (`sylphd-setup`, `sylphd-serve`,
+`sylphd-serve-caddy`). Keep the databases (~32 GB for GlobDB) on a host volume.
+
+### 1. Bootstrap the databases (`sylphd-setup`)
+
+Download the databases, build `taxonomies.sqlite` with `omnitax`, and build the metadata SQLite
+into `./db` (`globdb` or `gtdb`):
 
 ```bash
-docker run --rm -v ./data:/data -p 127.0.0.1:8080:8080 abrincagenomics/sylphd:X.Y.Z \
-    sylphd serve --tcp 0.0.0.0:8080 --db /data/gtdb-r232-c200-dbv2.syl2db \
-                 --meta /data/gtdb-r232.sqlite
+podman run --rm -v ./db:/data abrincagenomics/sylphd:X.Y.Z sylphd-setup globdb
+```
+
+### 2. Run the production server (`sylphd-serve-caddy`)
+
+Runs `sylphd serve` on a Unix socket behind Caddy with automatic HTTPS (Let's Encrypt). Mount
+`./caddy` to `/var/lib/caddy` so TLS certificates and ACME account keys persist across restarts.
+Any trailing arguments are passed straight through to `sylphd serve`:
+
+```bash
+# On a rootless Podman host, allow binding ports 80 and 443 once:
+#   sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
+
+podman run -d --name sylphd --restart=unless-stopped \
+    --memory=9.5g --memory-swap=9.5g \
+    -p 80:80 -p 443:443 \
+    -v ./db:/data:ro \
+    -v ./caddy:/var/lib/caddy \
+    -e SYLPHD_DOMAIN=sylphd.example.org \
+    -e SYLPHD_PRESET=globdb \
+    abrincagenomics/sylphd:X.Y.Z sylphd-serve-caddy
+```
+
+- The browser web UI is served at `/` by default; set `-e SYLPHD_WEB=0` for API-only.
+- For custom TLS certs or Caddy rules, mount your own Caddyfile at `/etc/sylphd/Caddyfile.web` (or `/etc/sylphd/Caddyfile` with `SYLPHD_WEB=0`).
+- By default `sylphd-serve-caddy` uses `sylphd serve`'s built-in defaults (good for internal use); for a public server, append your policy flags (e.g. `--allow-sequences --max-contigs 100 --max-queue 16 --max-upload-mb 200 --rate-limit 10/min --cors-origin '*'`).
+
+### 3. Plain HTTP without Caddy (`sylphd-serve`)
+
+Behind an existing reverse proxy (Traefik, Nginx, k8s Ingress) or for local use:
+
+```bash
+podman run --rm -v ./db:/data:ro -p 8080:8080 \
+    -e SYLPHD_PRESET=gtdb \
+    abrincagenomics/sylphd:X.Y.Z sylphd-serve
+```
+
+Or invoke `sylphd serve` directly with your own flags:
+
+```bash
+podman run --rm -v ./db:/data:ro -p 8080:8080 \
+    abrincagenomics/sylphd:X.Y.Z \
+    sylphd serve --tcp 0.0.0.0:8080 --db /data/gtdb-r232-c200-dbv2.syl2db --meta /data/gtdb-r232.sqlite
 ```
 
 ## From a clone

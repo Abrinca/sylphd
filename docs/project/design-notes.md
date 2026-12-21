@@ -29,7 +29,7 @@ A condensed version of the design plan the project started from.
 | Responses | JSON rows from the server; the CLI writes TSV (sylph-like columns plus metadata columns) |
 | Database identity | File name and size, plus an optional hash (off by default), reported by `/info` |
 | Fallback | None. The client requires a server |
-| Service | `sylphd serve`; `deploy/` ships an optional systemd unit (`deploy/sylphd.service`) and setup script |
+| Service | `sylphd serve`; `deploy/` ships container helper scripts and Caddyfiles for `abrincagenomics/sylphd` |
 | Databases | `serve --db [NAME=]PATH`, repeatable: one pool per server process, all with the same `k`; samples are sketched at the smallest `c` |
 | Tests | pytest on Python 3.14 with pysylph's small test data; GTDB only for manual runs |
 

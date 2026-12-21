@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Download databases, build taxonomies.sqlite (omnitax), and build the sylphd
+# metadata SQLite into /data.
+#
+# Usage: sylphd-setup [globdb|gtdb] [extra sylphd setup args...]
+set -euo pipefail
+
+preset="${1:-globdb}"
+shift || true
+mkdir -p /data
+
+case "$preset" in
+  globdb)
+    dbs=(globdb_r232_sylph_v2_c200.syl2db uhgv_c200_dbv1.syldb fungi-refseq-2025-10-11-c200-dbv1.syldb)
+    tax_flags=(--taxonomy GlobDB_r232 --taxonomy UHGV_default --taxonomy FungiRefSeq-latest)
+    meta_out=/data/meta-globdb-r232.sqlite
+    extra_setup=()
+    ;;
+  gtdb)
+    dbs=(gtdb-r232-c200-dbv2.syl2db uhgv_c200_dbv1.syldb fungi-refseq-2025-10-11-c200-dbv1.syldb)
+    tax_flags=(--taxonomy UHGV_default --taxonomy FungiRefSeq-latest)
+    meta_out=/data/meta-r232-reps.sqlite
+    extra_setup=(--reps-only)
+    ;;
+  *)
+    echo "Usage: sylphd-setup [globdb|gtdb] [extra sylphd setup args...]" >&2
+    exit 2
+    ;;
+esac
+
+for db in "${dbs[@]}"; do
+  sylphd download --database "$db" --outdir /data
+done
+sylphd download --release 232 --outdir /data
+omnitax build -o /data/taxonomies.sqlite ncbi+assemblies+gtdb:232 gtdb:232
+
+sylphd setup \
+  -m /data/bac120_metadata_r232.tsv.gz /data/ar53_metadata_r232.tsv.gz \
+  "${tax_flags[@]}" \
+  --taxonomy-db /data/taxonomies.sqlite \
+  --release 232 \
+  "${extra_setup[@]}" \
+  -o "$meta_out" \
+  "$@"

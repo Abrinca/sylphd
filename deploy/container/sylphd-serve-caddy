@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Run `sylphd-serve` on a Unix socket behind Caddy (automatic HTTPS + web UI).
+# Requires SYLPHD_DOMAIN. Set SYLPHD_WEB=0 for API-only (disables the web UI at `/`).
+# Extra arguments are forwarded to `sylphd serve`.
+set -euo pipefail
+
+: "${SYLPHD_DOMAIN:?SYLPHD_DOMAIN is required (or use sylphd-serve for plain HTTP)}"
+
+sock=/tmp/sylphd.sock
+rm -f "$sock"
+
+caddyfile=/etc/sylphd/Caddyfile.web
+[[ "${SYLPHD_WEB:-1}" == 0 ]] && caddyfile=/etc/sylphd/Caddyfile
+
+sylphd_pid=""
+caddy_pid=""
+
+shutdown_all() {
+  trap - INT TERM
+  [[ -n "$caddy_pid" ]] && kill -TERM "$caddy_pid" 2>/dev/null || true
+  [[ -n "$sylphd_pid" ]] && kill -TERM "$sylphd_pid" 2>/dev/null || true
+  wait 2>/dev/null || true
+}
+trap 'shutdown_all; exit 0' INT TERM
+
+sylphd-serve --socket "$sock" --trusted-proxy unix "$@" &
+sylphd_pid=$!
+
+healthy() { curl -fsS --unix-socket "$sock" http://localhost/health >/dev/null 2>&1; }
+
+for _ in $(seq 1 720); do
+  if ! kill -0 "$sylphd_pid" 2>/dev/null; then
+    wait "$sylphd_pid" || exit $?
+    exit 1
+  fi
+  healthy && break
+  sleep 0.25
+done
+healthy || { echo "error: timed out waiting for sylphd /health" >&2; shutdown_all; exit 1; }
+
+caddy run --config "$caddyfile" --adapter caddyfile &
+caddy_pid=$!
+
+rc=0
+wait -n "$sylphd_pid" "$caddy_pid" || rc=$?
+shutdown_all
+(( rc == 0 )) && rc=1
+exit "$rc"
