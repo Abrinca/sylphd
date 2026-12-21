@@ -4,6 +4,15 @@ All notable changes to `sylphd` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-21
+
+### Changed
+
+- **Production container image (`abrincagenomics/sylphd`)**: bundles `sylphd[server]`, Caddy (automatic
+  HTTPS over a Unix socket), `aria2c`, the static web UI (`web/` with WebAssembly sketcher, served at `/`
+  by default; set `SYLPHD_WEB=0` for API-only), and helper scripts `sylphd-setup`, `sylphd-serve`, and
+  `sylphd-serve-caddy`. Removed the legacy bare-metal systemd deployment scripts from `deploy/`.
+
 ## [0.11.0] - 2026-12-10
 
 ### Changed
