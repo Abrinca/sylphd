@@ -24,6 +24,23 @@ pysylph, or downloaded from the [Reads tab](profiling-in-browser.md#reupload)): 
 is, after the page has checked its `c` and `k` against the server. Records, length and GC are
 then unknown and shown as "–".
 
+### Several assemblies { #several-assemblies }
+
+Choose or drop several files (one assembly per file) to identify them in one go, hundreds if you
+like. Each file is sketched and searched on its own, one after the other, at the pace of the
+server's rate limit: the public server takes 10 requests per minute without a token, so 300
+assemblies need about half an hour. Keep the tab open meanwhile; the results live only in it.
+
+- The table has one row per file and fills in as results arrive. Sort it by *Result* to see failed
+  files, files without hits and files below the species threshold first.
+- Click a file for its full result; *Previous* / *Next* or the ← and → keys step through the
+  finished files in the order of the table.
+- *Download TSV* gives one row per file with its best hit, including the files that failed or have no
+  hits (`status`); *Download JSON* has all hits. Both work before the run has finished.
+- *Cancel* keeps the finished results, and *Continue* runs the rest.
+
+Per-contig mode takes one file at a time.
+
 A browser without WebAssembly SIMD and module workers (Chrome/Edge 91, Firefox 114, Safari 16.4 or
 newer have them) cannot use the page and says so; use `sylphd assembly` there. See
 [Running a public server](public-server.md#sketches-only-or-raw-sequences-too-allow-sequences).

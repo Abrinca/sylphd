@@ -4,6 +4,16 @@ All notable changes to `sylphd` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Web app: several assemblies at once.** Choose or drop any number of files; each is sketched and searched
+  on its own, one after the other, at the pace of the server's rate limit. A table with one row per file fills
+  in as results arrive, Previous/Next (or the arrow keys) step through the full results, and the table can be
+  downloaded as TSV (one row per file) or JSON (all hits). Cancel keeps finished results and the run can be
+  continued.
+
 ## [0.11.1] - 2026-12-21
 
 ### Changed

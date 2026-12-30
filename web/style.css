@@ -1023,3 +1023,15 @@ body.modal-open { overflow: hidden; }
 #sp-token-btn[data-state="rejected"], #sp-token-btn[data-state="required"] { color: var(--distant); }
 .sp-token-chip { font-size: .82rem; }
 .sp-token-chip.warn, .token-state.warn { color: var(--distant); }
+
+/* several assemblies (batch.js): the table scrolls in its own box above the selected result */
+.table-wrap:has(> table.batch) { max-height: 26rem; overflow: auto; position: relative; border: 1px solid var(--border); border-radius: 8px; }
+.batch thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+.batch tr[data-clickable] { cursor: pointer; }
+.batch .batch-file { overflow-wrap: anywhere; }
+.batch .batch-file .link-btn { text-align: left; padding: 0; }
+.batch-more:has(> [hidden]) { display: none; }
+.batch-more { margin: 0 0 12px; }
+.batch-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.batch-pager[hidden] { display: none; }
+.batch-title { min-width: 0; overflow-wrap: anywhere; text-align: center; }

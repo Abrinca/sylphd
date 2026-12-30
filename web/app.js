@@ -699,7 +699,8 @@
   })();
 
   /* -------------------------------------------------------------- input */
-  const input = { file: null, gz: false, size: 0, sylsp: false, header: null };
+  // `files` is set instead of `file` when several assemblies were chosen (batch.js runs them)
+  const input = { file: null, files: null, gz: false, size: 0, sylsp: false, header: null };
   let busy = false;
   let cooldownUntil = 0;
   let cooldownTimer = null;
@@ -709,8 +710,21 @@
     return b.length === 2 && b[0] === 0x1f && b[1] === 0x8b;
   }
 
+  function setFiles(list) {
+    const files = Array.from(list);
+    if (files.length === 1) { setFile(files[0]); return; }
+    if (!files.length) return;
+    Object.assign(input, { file: null, files, gz: false, sylsp: false, header: null, size: files.reduce((n, f) => n + f.size, 0) });
+    ui.fasta.value = '';
+    ui.chipName.textContent = `${fmtInt(files.length)} files`;
+    ui.chip.hidden = false;
+    ui.drop.classList.add('has-file');
+    refreshInput();
+  }
+
   async function setFile(file) {
     input.file = file;
+    input.files = null;
     input.sylsp = window.SylphdSketch ? window.SylphdSketch.isSylsp(file) : false;
     input.header = null;
     input.gz = input.sylsp ? false : await isGzip(file);
@@ -730,7 +744,7 @@
   }
 
   function clearFile() {
-    input.file = null; input.gz = false; input.size = 0; input.sylsp = false; input.header = null;
+    input.file = null; input.files = null; input.gz = false; input.size = 0; input.sylsp = false; input.header = null;
     ui.file.value = '';
     ui.chip.hidden = true;
     ui.drop.classList.remove('has-file');
@@ -764,9 +778,10 @@
   }
 
   function refreshInput() {
-    const size = input.file ? input.size : textBytes();
+    const many = input.files;
+    const size = input.file || many ? input.size : textBytes();
     input.size = size;
-    const over = !input.sylsp && size > LOCAL_INPUT_CAP;
+    const over = !many && !input.sylsp && size > LOCAL_INPUT_CAP; // batch.js checks each file
     const sp = sketchProblem();
     if (input.file) {
       const h = input.header && !input.header.error ? input.header : null;
@@ -774,7 +789,8 @@
         ? `${ui.chipMeta.dataset.size || fmtBytes(size)} · ready-made sketch${h ? `, ${fmtInt(h.kmers)} k-mers, c=${h.c}, k=${h.k}` : ''}`
         : `${ui.chipMeta.dataset.size || fmtBytes(size)} · ${input.gz ? 'gzip' : 'plain text'}`;
     }
-    ui.size.textContent = !size ? '' : input.sylsp ? `${fmtBytes(size)} · uploaded as it is, nothing is sketched` : `${fmtBytes(size)} · sketched in your browser`;
+    if (many) ui.chipMeta.textContent = fmtBytes(size);
+    ui.size.textContent = !size ? '' : many ? window.SylphdBatch.describe(many.length) : input.sylsp ? `${fmtBytes(size)} · uploaded as it is, nothing is sketched` : `${fmtBytes(size)} · sketched in your browser`;
     ui.size.classList.toggle('over', over || (!!sp && sp !== 'pending'));
     if (over) {
       ui.msg.textContent = `Too large: ${fmtBytes(size)} exceeds the ${fmtBytes(LOCAL_INPUT_CAP)} the browser sketcher accepts. Use the sylphd command line for this one.`;
@@ -797,7 +813,7 @@
     const pcOn = !!(pc && pc.active());
     const pcOpts = pcOn ? pc.validate() : null;
     const ready = input.size > 0
-      && (input.sylsp ? !pcOn : input.size <= LOCAL_INPUT_CAP)
+      && (input.files || input.sylsp ? !pcOn : input.size <= LOCAL_INPUT_CAP)
       && (pcOn || !sketchProblem())
       && (pcOn ? pcOpts.ok : validateOptions().ok);
     const problem = API ? shownProblem() : 'none';
@@ -806,8 +822,9 @@
     const pcSketch = pcOn && input.sylsp;
     ui.submitHint.textContent = problem ? PROBLEM_HINT[problem]
       : noSketcher ? 'This browser cannot sketch'
-        : pcSketch ? 'Per contig needs FASTA or FASTQ, not a .sylsp sketch' : '';
-    ui.submitHint.hidden = !problem && !noSketcher && !pcSketch;
+        : pcSketch ? 'Per contig needs FASTA or FASTQ, not a .sylsp sketch'
+          : pcOn && input.files ? 'Per contig takes one file at a time' : '';
+    ui.submitHint.hidden = !ui.submitHint.textContent;
     ui.clear.disabled = busy;
     ui.pick.disabled = busy;
     ui.example.disabled = busy;
@@ -819,7 +836,7 @@
     if (cooling && !busy) {
       ui.submit.textContent = `Retry in ${Math.ceil((cooldownUntil - now) / 1000)} s`;
     } else {
-      ui.submit.textContent = pcOn ? 'Classify contigs' : 'Find closest genomes';
+      ui.submit.textContent = pcOn ? 'Classify contigs' : input.files ? `Identify ${fmtInt(input.files.length)} assemblies` : 'Find closest genomes';
     }
   }
 
@@ -839,13 +856,13 @@
   }
 
   ui.fasta.addEventListener('input', () => {
-    if (input.file) clearFile();
+    if (input.file || input.files) clearFile();
     else refreshInput();
   });
   ui.top.addEventListener('input', updateSubmit);
   ui.minAni.addEventListener('input', updateSubmit);
   ui.pick.addEventListener('click', () => ui.file.click());
-  ui.file.addEventListener('change', () => { if (ui.file.files[0]) setFile(ui.file.files[0]); });
+  ui.file.addEventListener('change', () => { setFiles(ui.file.files); });
   ui.clear.addEventListener('click', () => { clearInput(); ui.results.replaceChildren(); });
   ui.chipRemove.addEventListener('click', clearInput);
   ui.status.addEventListener('click', loadInfo);
@@ -882,8 +899,7 @@
     if (!hasFiles(ev)) return;
     ev.preventDefault(); dragDepth = 0; ui.drop.classList.remove('dragging');
     if (busy) return;
-    const f = ev.dataTransfer.files[0];
-    if (f) setFile(f);
+    setFiles(ev.dataTransfer.files);
   });
   // a stray drop outside the box would make the browser navigate to the file
   for (const t of ['dragover', 'drop']) {
@@ -902,7 +918,7 @@
     ui.cancel.hidden = !on;
     if (on) {
       runStart = performance.now();
-      const tick = () => { ui.progressText.textContent = `${text()} · ${fmtSecs(performance.now() - runStart)}`; };
+      const tick = () => { const t = text(); ui.progressText.textContent = `${typeof t === 'function' ? t() : t} · ${fmtSecs(performance.now() - runStart)}`; };
       tick();
       runTimer = setInterval(tick, 100);
     } else {
@@ -911,16 +927,14 @@
     updateSubmit();
   }
 
-  // Sketch the input in this browser (WebAssembly workers); resolves { sketch, stats, ms }.
-  async function sketchLocally(sketchPhase) {
-    const info = serverInfo || {};
-    const db = info.database || {};
+  // Sketch `file` in this browser (WebAssembly workers); resolves { sketch, stats, ms }.
+  async function sketchLocally(file, sketchPhase) {
+    const db = (serverInfo && serverInfo.database) || {};
     if (!isNum(db.c) || !isNum(db.k)) throw new Error('The server did not report its sketch parameters (c and k).');
-    const file = input.file || new File([ui.fasta.value], 'pasted.fasta', { type: 'text/plain' });
     const total = file.size;
     const t0 = performance.now();
     sketchHandle = window.SylphdSketch.start({
-      files: [file], layout: 'single', c: db.c, k: db.k, name: (input.file ? input.file.name : '') || 'assembly',
+      files: [file], layout: 'single', c: db.c, k: db.k, name: file.name || 'assembly',
       onProgress: (p) => {
         const read = p.streams.reduce((n, x) => n + (x.read || 0), 0);
         const sk = p.sketch || {};
@@ -940,29 +954,105 @@
     }
   }
 
+  // What is sent for one assembly: its sketch, made here, or a ready-made .sylsp as it is.
+  // Resolves { body, label, run }; `run` (sketchLocally's result) is null for an uploaded sketch.
+  async function prepareAssembly(file, label, phase) {
+    const type = 'application/vnd.sylph.sketch';
+    if (window.SylphdSketch.isSylsp(file)) {
+      const header = await window.SylphdSketch.readSylspHeader(file).catch((e) => ({ error: e.message || String(e) }));
+      const problem = window.SylphdSketch.sketchProblem(file, header, serverInfo, 'assembly');
+      if (problem) throw new Error(problem);
+      return { body: file, label: label.replace(/\.sylsp$/i, ''), run: null };
+    }
+    if (file.size > LOCAL_INPUT_CAP) throw new Error(`Too large: ${fmtBytes(file.size)} exceeds the ${fmtBytes(LOCAL_INPUT_CAP)} the browser sketcher accepts. Use the sylphd command line for this one.`);
+    const run = await sketchLocally(file, phase);
+    if (!run.stats.records) throw new Error('No sequences found in the input.');
+    const limit = sketchLimitBytes();
+    if (limit && run.sketch.byteLength > limit) {
+      throw new Error(`The sketch (${fmtBytes(run.sketch.byteLength)}) is over the server's upload limit of ${fmtBytes(limit)}. This input is too large or diverse for this server; use the sylphd command line.`);
+    }
+    return { body: new Blob([run.sketch], { type }), label, run };
+  }
+
+  // POST /assembly for one prepared input; resolves what renderResults needs. A refused request
+  // rejects with { status, retry, serverMsg, raw }, an unreachable server with { network: true }.
+  async function sendAssembly({ body, label, run }, opts, signal) {
+    const url = new URL(`${API}/assembly`);
+    url.searchParams.set('top', String(opts.top));
+    url.searchParams.set('min_ani', String(opts.ani));
+    // the file name is only a label for the results; it is never a request parameter
+    if (run) {
+      url.searchParams.set('records', String(run.stats.records));
+      url.searchParams.set('length', String(run.stats.length));
+      if (isNum(run.stats.gc)) url.searchParams.set('gc', String(run.stats.gc));
+    }
+    const t0 = performance.now();
+    let res;
+    let raw;
+    try {
+      res = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/vnd.sylph.sketch', ...tok.headers() }, signal });
+      raw = await res.text();
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      throw Object.assign(new Error('Could not reach the server.'), { network: true });
+    }
+    noteToken(res);
+    let data = null;
+    try { data = JSON.parse(raw); } catch { /* not JSON */ }
+    if (!res.ok) {
+      const retry = parseInt(res.headers.get('Retry-After'), 10);
+      const serverMsg = data && data.error;
+      throw Object.assign(new Error(serverMsg || `Request failed (HTTP ${res.status})`), { status: res.status, retry: Number.isFinite(retry) ? retry : null, serverMsg, raw });
+    }
+    if (!data || !data.table || !Array.isArray(data.table.columns) || !Array.isArray(data.table.data)) {
+      throw new Error('Unexpected response from the server.');
+    }
+    // the server never saw the sequence: fill in what this browser counted (unknown for an uploaded sketch)
+    const q = data.query = data.query || {};
+    if (run) for (const k of ['records', 'length', 'gc']) if (q[k] == null) q[k] = run.stats[k];
+    const local = { label, sketchBytes: body.size, ...(run ? { sketchMs: run.ms } : { uploaded: true }) };
+    return { data, raw, local, clientMs: performance.now() - t0 + (run ? run.ms : 0) };
+  }
+
+  function scrollToResults() {
+    if (!ui.results.firstChild) return;
+    ui.results.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  // One run at a time: the progress line, the Cancel button and the busy state around `task`.
+  async function runTask(task, onError) {
+    const phase = { text: 'Preparing…' };
+    controller = new AbortController();
+    setBusy(true, () => phase.text);
+    try {
+      return await task(phase, controller.signal);
+    } catch (e) {
+      ui.results.replaceChildren(onError(e));
+      return null;
+    } finally {
+      setBusy(false);
+      controller = null;
+      sketchHandle = null;
+    }
+  }
+
+  // Several assemblies, one request each (batch.js); without `files` it continues the last batch.
+  async function runBatch(files, opts) {
+    if (busy) return;
+    await runTask((phase, signal) => window.SylphdBatch.run({ files, opts, phase, signal, root: ui.results, onStart: scrollToResults }),
+      (e) => notice('error', 'Could not identify the assemblies', e.message || String(e)));
+  }
+
   // Per-contig mode owns the sketching, batching and result rendering (contigs.js); the page
   // keeps the shared progress line, Cancel button and busy state.
   async function runPerContig() {
     ui.results.replaceChildren();
-    const phase = { text: 'Preparing…' };
-    controller = new AbortController();
-    setBusy(true, () => phase.text);
-    let wholeAssembly = false;
-    try {
-      const outcome = await window.SylphdContigs.run({ phase, signal: controller.signal });
-      wholeAssembly = !!(outcome && outcome.whole);
-    } catch (e) {
-      ui.results.replaceChildren(notice('error', 'Could not classify the contigs', e.message || String(e)));
-    } finally {
-      setBusy(false);
-      controller = null;
-      if (ui.results.firstChild) {
-        ui.results.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      }
-    }
+    const outcome = await runTask((phase, signal) => window.SylphdContigs.run({ phase, signal }),
+      (e) => notice('error', 'Could not classify the contigs', e.message || String(e)));
+    scrollToResults();
     // "Whole assembly instead" in the many-contigs modal: leave per-contig mode and
     // start the ordinary assembly search with the same input.
-    if (wholeAssembly && window.SylphdContigs) {
+    if (outcome && outcome.whole) {
       window.SylphdContigs.deactivate();
       ui.form.requestSubmit();
     }
@@ -979,73 +1069,24 @@
     }
     const opts = validateOptions();
     if (!opts.ok) return;
+    if (input.files) { await runBatch(input.files, opts); return; }
     ui.results.replaceChildren();
-    const phase = { text: 'Preparing…' };
-    controller = new AbortController();
-    setBusy(true, () => phase.text);
-    try {
-      const url = new URL(`${API}/assembly`);
-      url.searchParams.set('top', String(opts.top));
-      url.searchParams.set('min_ani', String(opts.ani));
-      // a ready-made .sylsp is sent as it is; anything else is sketched here first
-      const localRun = input.sylsp ? null : await sketchLocally(phase);
-      if (localRun && !localRun.stats.records) throw new Error('No sequences found in the input.');
-      const limit = sketchLimitBytes();
-      const sketchBytes = localRun ? localRun.sketch.byteLength : input.file.size;
-      if (limit && sketchBytes > limit) {
-        throw new Error(`The sketch (${fmtBytes(sketchBytes)}) is over the server's upload limit of ${fmtBytes(limit)}. This input is too large or diverse for this server; use the sylphd command line.`);
-      }
-      const type = 'application/vnd.sylph.sketch';
-      const body = localRun ? new Blob([localRun.sketch], { type }) : input.file;
-      // the file name is only a label for the results card; it is never sent
-      const label = input.file ? input.file.name.replace(/\.sylsp$/i, '') : '';
-      if (localRun) {
-        url.searchParams.set('records', String(localRun.stats.records));
-        url.searchParams.set('length', String(localRun.stats.length));
-        if (isNum(localRun.stats.gc)) url.searchParams.set('gc', String(localRun.stats.gc));
-      }
-      phase.text = `Sending the sketch (${fmtBytes(body.size)}) and searching…`;
-      let res;
-      try {
-        res = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': type, ...tok.headers() }, signal: controller.signal });
-      } catch (e) {
-        if (e.name === 'AbortError') throw e;
-        const err = new Error('network');
-        err.network = true;
-        throw err;
-      }
-      noteToken(res);
-      const raw = await res.text();
-      let data = null;
-      try { data = JSON.parse(raw); } catch { /* not JSON */ }
-      if (!res.ok) {
-        const retry = parseInt(res.headers.get('Retry-After'), 10);
-        showHttpError(res.status, data && data.error, Number.isFinite(retry) ? retry : null, raw);
-        return;
-      }
-      if (!data || !data.table || !Array.isArray(data.table.columns) || !Array.isArray(data.table.data)) {
-        throw new Error('Unexpected response from the server.');
-      }
-      // the server never saw the sequence: fill in what this browser counted (unknown for an uploaded sketch)
-      const q = data.query = data.query || {};
-      if (localRun) for (const k of ['records', 'length', 'gc']) if (q[k] == null) q[k] = localRun.stats[k];
-      renderResults(data, performance.now() - runStart, localRun ? { label, sketchBytes: body.size, sketchMs: localRun.ms } : { label, sketchBytes: body.size, uploaded: true }, raw);
-    } catch (e) {
-      if (e.name === 'AbortError') {
-        ui.results.replaceChildren(notice('warn', 'Cancelled', 'Sketching or the request was cancelled. Nothing was kept.'));
-      } else if (e.network) {
-        showNetworkError();
-      } else {
-        ui.results.replaceChildren(notice('error', 'Could not sketch or search', e.message || String(e)));
-      }
-    } finally {
-      setBusy(false);
-      controller = null;
-      sketchHandle = null;
-      if (ui.results.firstChild) {
-        ui.results.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      }
-    }
+    const file = input.file || new File([ui.fasta.value], 'pasted.fasta', { type: 'text/plain' });
+    let failure = null;
+    await runTask(async (phase, signal) => {
+      const prepared = await prepareAssembly(file, input.file ? file.name : '', phase);
+      phase.text = `Sending the sketch (${fmtBytes(prepared.body.size)}) and searching…`;
+      const { data, raw, local, clientMs } = await sendAssembly(prepared, opts, signal);
+      renderResults(data, clientMs, local, raw);
+    }, (e) => {
+      failure = e;
+      return e.name === 'AbortError'
+        ? notice('warn', 'Cancelled', 'Sketching or the request was cancelled. Nothing was kept.')
+        : notice('error', 'Could not sketch or search', e.message || String(e));
+    });
+    if (failure && failure.status) showHttpError(failure.status, failure.serverMsg, failure.retry, failure.raw);
+    else if (failure && failure.network) showNetworkError();
+    scrollToResults();
   });
   ui.cancel.addEventListener('click', () => {
     if (window.SylphdContigs) window.SylphdContigs.cancel();
@@ -1327,7 +1368,7 @@
   // The hit table's taxon column says "GTDB species" only while every hit is GTDB's.
   const speciesColumnLabel = () => (current && current.hits.some(nonGtdb) ? 'Taxon' : 'GTDB species');
 
-  function renderResults(data, clientMs, local, rawJson) {
+  function renderResults(data, clientMs, local, rawJson, target = ui.results) {
     const thr = Object.assign({ species: 95, imprecise_below: 85 }, data.thresholds || {});
     const hits = tableToRows(data.table).map((h) => decorate(h));
     current = { data, rawJson: rawJson || null, hits, thr, sortKey: 'rank', sortDir: 'asc', clientMs, open: new Set(), local };
@@ -1339,7 +1380,7 @@
       out.push(bestCard(data, hits, thr));
       out.push(tableCard());
     }
-    ui.results.replaceChildren(...out);
+    target.replaceChildren(...out);
   }
 
   function summaryCard(data, clientMs, local) {
@@ -1774,7 +1815,7 @@
   window.Sylphd = {
     el, svg, fmtInt, fmtNum, fmtBytes, fmtBp, fmtPct, fmtSecs, fmtDur, isNum, has, notice,
     readChoice, writeChoice, choiceModal, stem, fileStem, exportName, download, downloadJson,
-    tableToRows,
+    tableToRows, decorate, cellTd, prepareAssembly, sendAssembly, renderResults, runBatch, abortError,
     RANK_NAMES, DEPTH, rankTitle, parseLineage, lineageName, genericRanks, genericTaxon, hitSource, isGtdbTaxonomySource, nonGtdb, genomeFileId, relClass,
     exportButtons, seg, barRow, sortableTable,
     accessionLinks, taxidLink, resetLink, loadInfo, timeoutSignal, updateSubmit,
