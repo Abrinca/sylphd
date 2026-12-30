@@ -13,6 +13,8 @@ All notable changes to `sylphd` are documented here. The format follows
   in as results arrive, Previous/Next (or the arrow keys) step through the full results, and the table can be
   downloaded as TSV (one row per file) or JSON (all hits). Cancel keeps finished results and the run can be
   continued.
+- **On PyPI:** `sylphd` and `sylphd-bin` are published with every release, so `uv tool install 'sylphd[client]'`
+  works as it is. `sylphd[server]` still needs `--find-links` for the wheel of our pysylph fork.
 
 ## [0.11.1] - 2026-12-21
 
